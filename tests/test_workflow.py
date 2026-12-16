@@ -1,4 +1,3 @@
-import shutil
 import subprocess
 from typing import Literal
 
@@ -7,7 +6,7 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from paxgraph.app import build, implementation
-from paxgraph.backlog import Backlog, Conflict
+from paxgraph.backlog import Conflict
 from paxgraph.graph import Graph, Stage
 
 
@@ -25,34 +24,6 @@ def test_graph():
     next_state = implementation.update(first, {"x": None, "y": [1, 2]})
     assert not first.context
     assert implementation.update(next_state, {}, ("y",)).context == {"x": None}
-
-
-@pytest.fixture
-def repo(tmp_path, monkeypatch):
-    if not shutil.which("backlog"):
-        pytest.skip("Install backlog.md to run integration tests")
-    monkeypatch.delenv("BACKLOG_CWD", raising=False)
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(
-        [
-            "backlog",
-            "init",
-            "demo",
-            "--defaults",
-            "--agent-instructions",
-            "none",
-            "--include-remote",
-            "false",
-            "--check-branches",
-            "false",
-        ],
-        cwd=tmp_path,
-        check=True,
-        capture_output=True,
-    )
-    store = Backlog(tmp_path)
-    store.cli("create", "Demo", "--plain")
-    return store
 
 
 def call(name, **args):

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 
 from pydantic import JsonValue
@@ -23,6 +24,14 @@ class Workflow[Name: str](Capability):
         self.store = store
         self.workflow = workflow
         self.task_id = task_id.upper() if task_id is not None else None
+
+    def bind_tools(
+        self,
+        cap: Capability,
+        snapshot: Callable[[], Snapshot | None],
+        checkpoint: Callable[[dict[str, JsonValue]], Awaitable[dict]],
+    ) -> None:
+        """Extend this run with tools that share its checkpoint and revision checks."""
 
     async def for_run(self, ctx):
         # A separate closure for each run, even when the Agent is shared.
@@ -146,4 +155,5 @@ class Workflow[Name: str](Capability):
                 )
             )
 
+        self.bind_tools(cap, lambda: current, update_context)
         return cap

@@ -7,13 +7,19 @@ import sys
 from pathlib import Path
 
 from .backlog import Backlog
+from .catalogue import resolve
 
 
 def worker():
     """Pax's synchronous --agent factory. Never fall back to an unbound worker."""
     from .app import build_worker
 
-    return build_worker(Backlog(Path.cwd()), task_id=os.environ["PAXGRAPH_TASK_ID"])
+    return build_worker(
+        Backlog(Path.cwd()),
+        coding=os.environ.get("PAXGRAPH_NO_CODING") != "1",
+        task_id=os.environ["PAXGRAPH_TASK_ID"],
+        worker=os.environ.get("PAXGRAPH_WORKER"),
+    )
 
 
 def main():
@@ -26,6 +32,13 @@ def main():
         type=Path,
         required=True,
         help="Project checkout containing Backlog.md",
+    )
+    parser.add_argument(
+        "--worker",
+        help="Catalogue worker or published graph ID. Resume automatically if omitted.",
+    )
+    parser.add_argument(
+        "--no-coding", action="store_true", help="Disable code and diff tools"
     )
     parser.add_argument("-m", "--model", help="Pax provider:model")
     parser.add_argument("--request-limit", type=int)
@@ -41,7 +54,7 @@ def main():
     store = Backlog(root)
     try:
         # Fail before any model request if the task is missing or its history conflicts.
-        store.latest(store.read(args.task_id))
+        name, profile = resolve(store, args.worker, args.task_id)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
 
@@ -63,6 +76,8 @@ def main():
     command.extend(["-p", prompt])
     source = str(Path(__file__).resolve().parents[1])
     env = dict(os.environ, PAXGRAPH_TASK_ID=args.task_id, BACKLOG_CWD=str(root))
+    env["PAXGRAPH_WORKER"] = profile.workflow if name == "graph_runner" else name
+    env["PAXGRAPH_NO_CODING"] = "1" if args.no_coding else "0"
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (source, env.get("PYTHONPATH"))))
     os.chdir(root)
     # The supervisor observes the Pax process's real PID, signals and exit status.

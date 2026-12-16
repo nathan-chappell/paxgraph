@@ -18,7 +18,7 @@ export PATH="$PYTHONPATH/.venv/bin:$PYTHONPATH/.tools/node_modules/.bin:$PATH"
 python -P -m paxgraph.acp --model openai-chat:qwen4 --root "$PWD"
 ```
 
-Use the planner by default. Add `--task TASK-42` to connect directly to an implementation worker pinned to an existing task. The default request cap is 50 per run. Set `--request-limit N` to change it.
+Use the planner by default. Add `--task TASK-42` to recover a pinned workflow. Start a new design task with `--worker graph_builder --task TASK-42`. Use a [catalogue worker](CATALOGUE.md) or an exact published graph ID. The builder can write local graph definitions even with Coder off. The default request cap is 50 per run. Set `--request-limit N` to change it.
 
 ## Use an existing Pax login
 

@@ -36,7 +36,17 @@ Pass a model when running the agent. Providing a task ID binds the workflow befo
 
 The transition tool exposes only the current destinations to the model. The graph also validates the chosen edge in Python. A stage with no destinations hides the tool. A worker can still return early, so use the stored stage as the completion signal.
 
-The included example runs a planner in Pax. The planner creates tasks and delegates each to an implementation agent. For optional integrations, see [Agent Client Protocol](ACP.md) and [Luna and the experimental Orca wrapper](LUNA.md). The Orca integration requires a separate patch and is independent of the core library.
+## Agents and graph builder
+
+The [catalogue](CATALOGUE.md) includes a planner, implementer, debugger, reviewer, experimenter, researcher and graph builder. The builder tests paths and publishes versioned JSON definitions. The planner can run a new graph on a separate Backlog task in the same session.
+
+```sh
+uv run python -m paxgraph
+uv run python -m paxgraph graph_builder --mermaid
+uv run pydantic-ai-pax --agent paxgraph.app:graph_builder
+```
+
+For optional integrations, see [Agent Client Protocol](ACP.md) and [Luna and the experimental Orca wrapper](LUNA.md). The Orca integration requires a separate patch and is independent of the core library.
 
 ## Run locally
 
@@ -69,7 +79,7 @@ Try asking the planner to create a task to implement and test a small slugify fu
 ## Where to change things
 
 - `paxgraph/graph.py` defines Stage, Graph and GraphState over the same stage-name type. Invalid initial stages, duplicate edges and missing destinations fail validation. A terminal stage has no edges.
-- `paxgraph/app.py` defines the six-stage example and planner. Edit the Literal and the adjacency tuples together. The planner starts a worker through the native delegate_task tool with agent_name set to implementer. Creating a task alone does not dispatch it.
+- `paxgraph/app.py` assembles the planner and workers from the profiles in `paxgraph/catalogue.py`. Use delegate_task for built-in workers and run_graph for published graphs. Creating a task alone does not dispatch it.
 - `paxgraph/worker.py` creates a capability per run. open_task binds one task, then disappears. transition offers the current destinations as an enum and checks the chosen edge again in Python. update_context merges top-level JSON keys. Nested values are replaced, null is a value, and remove deletes keys. Guidance changes on the next model request.
 - `paxgraph/backlog.py` reads task-view JSON and appends a paxgraph/v1 comment by @paxgraph on start, update and transition. Each record includes workflow version, task, action, reason, revision, stage and full context. Inspect with `backlog task view TASK-1 --json`.
 
@@ -96,4 +106,4 @@ Replace the example paths and choose a model available to the worker. For a Chat
 
 The launcher verifies the ID and checkpoint history and then replaces itself with Pax. The worker opens or resumes the task before the first model call. The model never chooses the task ID in this mode. This binds workflow operations only. Use a trusted workspace because Coder can still access files and run shell commands.
 
-Pax writes a single JSON object with an `output` field to stdout by default. Use `--output-format text` for plain output. A zero exit means the model answered. Read the latest checkpoint to check whether the task actually reached `complete`. Starting the command again restores that task's last checkpoint in a fresh conversation.
+Pax writes a single JSON object with an `output` field to stdout by default. Use `--output-format text` for plain output. A zero exit means the model answered. Check the latest stage, outcome and evidence before accepting completion. Starting the command again restores that task's last checkpoint in a fresh conversation.

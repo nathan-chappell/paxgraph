@@ -64,6 +64,7 @@ async def serve(
     *,
     root: Path,
     task: str | None = None,
+    worker: str | None = None,
     coding: bool = False,
     request_limit: int = 50,
 ) -> None:
@@ -89,12 +90,11 @@ async def serve(
             )
         return ACPSessionConfig(deps=None)
 
-    if task is None:
+    if task is None and worker is None:
         agent, _ = build(root, coding=coding)
     else:
         store = Backlog(root)
-        store.latest(store.read(task.upper()))
-        agent = build_worker(store, coding=coding, task_id=task.upper())
+        agent = build_worker(store, coding=coding, task_id=task, worker=worker)
 
     agent.model = await resolve_model(model)
     handler = OrcaACPAgent(
@@ -129,6 +129,7 @@ def main():
         default=Path.cwd(),
         help="Fixed project root (default: current directory)",
     )
+    parser.add_argument("--worker", help="Catalogue worker name or published graph ID")
     parser.add_argument(
         "--task", help="Serve a worker bound to this task instead of the planner"
     )

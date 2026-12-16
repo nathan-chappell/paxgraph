@@ -1,0 +1,11 @@
+#!/bin/sh
+# Use this file's absolute path as Orca's Pax command override.
+set -eu
+base=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
+export PYTHONPATH="$base"
+export PATH="$base/.tools/node_modules/.bin:$base/.venv/bin:$PATH"
+if [ "${1-}" = acp ]; then
+    shift
+    exec "$base/.venv/bin/python" -P -m paxgraph.acp -m "${PAXGRAPH_MODEL:-openai-codex:gpt-6-luna}" acp "$@"
+fi
+exec "$base/.venv/bin/pydantic-ai-pax" "$@"

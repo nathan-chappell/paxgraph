@@ -96,11 +96,6 @@ paxgraph run reviewer TASK-42 -m vllm@lab:qwen4 --request-limit 16
 
 For a one-off OpenAI-compatible connection, supply `OPENAI_BASE_URL` and `OPENAI_API_KEY` in the worker environment and use `-m openai-chat:qwen4`. Keep secrets out of command arguments, prompts and task comments. These profile examples use Pax's terminal resolver. The separate ACP adapter has its own model selection rules.
 
-An Orca bot with shell access can run `paxgraph run reviewer TASK-42 --headless` directly. For a visible run, target the project's Orca worktree with its CLI. The terminal must have the Paxgraph environment and Backlog on PATH.
+For [MLflow tracing](README.md#optional-tracing), override the server and experiment with `MLFLOW_TRACKING_URI` and `MLFLOW_EXPERIMENT_NAME`.
 
-```sh
-orca terminal create --worktree active --title "Review TASK-42" \
-  --command "paxgraph run reviewer TASK-42 -m vllm@lab:qwen4 --request-limit 16" --json
-```
-
-Use an explicit worktree selector if the bot runs in another folder. The returned terminal handle confirms launch. Inspect the final checkpoint and evidence in the same checkout before reporting success. An agent can answer before reaching a terminal stage.
+See [Orca terminal setup and steering](README.md#orca). Check the final stage and evidence with `paxgraph status TASK-42 --json` in the same worktree. An agent can reply before reaching a terminal stage.

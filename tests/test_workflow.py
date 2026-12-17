@@ -179,7 +179,8 @@ def test_bound_worker(repo):
     assert repo.latest(repo.read("TASK-2")) is None
 
 
-def test_bot_cli(repo, tmp_path):
+@pytest.mark.parametrize("legacy", [True, False], ids=["bot", "headless"])
+def test_bot_cli(repo, tmp_path, legacy):
     """Run the actual Pax entry point against a loopback Chat Completions server."""
     import json
     import os
@@ -223,17 +224,34 @@ def test_bot_cli(repo, tmp_path):
             "OPENAI_API_KEY": "local",
             "BACKLOG_CWD": str(tmp_path / "wrong-checkout"),
         }
+        if legacy:
+            command = [
+                sys.executable,
+                "-m",
+                "paxgraph.bot",
+                "task-1",
+                "-m",
+                "openai-chat:mock",
+            ]
+        else:
+            from pathlib import Path
+
+            (repo.root / ".env").write_text("PAX_MODEL=openai-chat:mock\n")
+            command = [
+                Path(sys.executable).with_name("paxgraph"),
+                "run",
+                "researcher",
+                "task-1",
+                "--headless",
+                "--output-format",
+                "text",
+            ]
         try:
             result = subprocess.run(
                 [
-                    sys.executable,
-                    "-m",
-                    "paxgraph.bot",
-                    "task-1",
+                    *command,
                     "--root",
                     str(repo.root),
-                    "--model",
-                    "openai-chat:mock",
                     "--request-limit",
                     "2",
                     "--prompt",
@@ -248,7 +266,11 @@ def test_bot_cli(repo, tmp_path):
         finally:
             server.shutdown()
             thread.join()
-    assert json.loads(result.stdout) == {"output": "done"}
+    if legacy:
+        assert json.loads(result.stdout) == {"output": "done"}
+    else:
+        assert result.stdout.strip() == "done"
+        assert repo.latest(repo.read("TASK-1")).workflow == "research/v1"
     assert len(requests) == 1
     assert "TASK-1: Demo" in str(requests[0]["messages"])
     assert "Check $HOME; echo ignored" in str(requests[0]["messages"])

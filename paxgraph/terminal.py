@@ -24,13 +24,17 @@ class StartTask(Plugin[NoSettings, None]):
             self.host.send_input(prompt)
 
 
-async def chat_task(backlog: Backlog, worker: str, args, prompt: str) -> None:
+async def run_task(backlog: Backlog, args, *, headless: bool) -> int:
+    agent = build_worker(
+        backlog, coding=not args.no_coding, worker=args.worker, task_id=args.task_id
+    )
+    prompt = f"Work on the assigned Backlog task {args.task_id}. Continue from its checkpoint. {args.prompt}".rstrip()
     store = SettingsStore()
     project = load_project_settings(backlog.root, store=store)
 
     def settings_for(project):
         overrides = store.overrides() | project.overrides
-        if model := args.model or os.getenv("PAX_MODEL"):
+        if model := args.model or os.getenv("PAX_MODEL") or os.getenv("CLAI_MODEL"):
             overrides["model"] = model
         if args.request_limit is not None:
             overrides["run.request_limit"] = args.request_limit
@@ -38,9 +42,19 @@ async def chat_task(backlog: Backlog, worker: str, args, prompt: str) -> None:
         return resolve_settings(overrides, stored=True)
 
     settings = settings_for(project)
-    agent = build_worker(
-        backlog, coding=not args.no_coding, worker=worker, task_id=args.task_id
-    )
+    if headless:
+        from pydantic_ai_pax.cli.headless import run_headless
+
+        return await run_headless(
+            agent=agent,
+            text=prompt,
+            output_format=args.output_format or "json",
+            settings=settings,
+            store=store,
+            project=project,
+            agent_folder=backlog.root,
+        )
+
     startup = PluginSettings(id="paxgraph_start", factory="paxgraph.terminal:StartTask")
     token = _first.set(iter([prompt]))
     try:
@@ -59,3 +73,4 @@ async def chat_task(backlog: Backlog, worker: str, args, prompt: str) -> None:
         )
     finally:
         _first.reset(token)
+    return 0

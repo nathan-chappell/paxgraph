@@ -8,6 +8,7 @@ from pydantic_ai.capabilities import Capability
 
 from .graph import Graph
 from .store import Conflict, Snapshot, Store
+from .tracing import checkpoint_span, configure_tracing
 
 
 class Workflow[Name: str](Capability):
@@ -20,6 +21,7 @@ class Workflow[Name: str](Capability):
         task_id: str | None = None,
     ):
         super().__init__(id="workflow")
+        self.tracing = configure_tracing()
         self.graph = graph
         self.store = store
         self.workflow = workflow
@@ -82,7 +84,8 @@ class Workflow[Name: str](Capability):
         async def save(entry: Snapshot):
             nonlocal current
             try:
-                await asyncio.to_thread(store.save, current, entry)
+                with checkpoint_span(self.tracing, entry, current):
+                    await asyncio.to_thread(store.save, current, entry)
             except Conflict:
                 raise
             except ValueError as exc:
@@ -101,10 +104,16 @@ class Workflow[Name: str](Capability):
                 raise ModelRetry("Already bound to a task")
             brief, old = await asyncio.to_thread(store.load, task)
             if old:
-                if old.workflow != self.workflow or old.state.stage not in graph.stages:
-                    raise Conflict("Incompatible checkpoint. Check workflow version.")
-                current = old
-                return old.state.model_dump()
+                with checkpoint_span(self.tracing, old, resume=True):
+                    if (
+                        old.workflow != self.workflow
+                        or old.state.stage not in graph.stages
+                    ):
+                        raise Conflict(
+                            "Incompatible checkpoint. Check workflow version."
+                        )
+                    current = old
+                    return old.state.model_dump()
             return await save(
                 Snapshot(
                     task=task,

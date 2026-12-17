@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import os
 import sys
 from contextlib import redirect_stdout
 from contextvars import ContextVar
@@ -121,7 +122,10 @@ def main():
         "command", nargs="?", choices=["acp"], help="Optional ACP launcher suffix"
     )
     parser.add_argument(
-        "-m", "--model", required=True, help="Pydantic AI provider:model"
+        "-m",
+        "--model",
+        default=os.environ.get("PAXGRAPH_MODEL"),
+        help="Pydantic AI provider:model (default: PAXGRAPH_MODEL)",
     )
     parser.add_argument(
         "--root",
@@ -140,6 +144,8 @@ def main():
     )
     parser.add_argument("--request-limit", type=int, default=50)
     args = parser.parse_args()
+    if not args.model:
+        parser.error("Pass --model or set PAXGRAPH_MODEL to a provider:model")
     if args.request_limit < 1:
         parser.error("--request-limit must be positive")
     del args.command

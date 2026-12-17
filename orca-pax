@@ -6,6 +6,6 @@ export PYTHONPATH="$base"
 export PATH="$base/.tools/node_modules/.bin:$base/.venv/bin:$PATH"
 if [ "${1-}" = acp ]; then
     shift
-    exec "$base/.venv/bin/python" -P -m paxgraph.acp -m "${PAXGRAPH_MODEL:-openai-codex:gpt-6-luna}" acp "$@"
+    exec "$base/.venv/bin/python" -P -m paxgraph.acp acp "$@"
 fi
 exec "$base/.venv/bin/pydantic-ai-pax" "$@"

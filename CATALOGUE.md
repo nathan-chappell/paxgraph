@@ -74,12 +74,32 @@ For a terminal session, replace `planner` with any catalogue name, for example `
 
 ```sh
 python -m paxgraph.bot TASK-7 --root /work/my-project --worker graph_builder \
-  --model openai-codex:gpt-6-luna --request-limit 32
+  --model "$MODEL" --request-limit 32
 
 python -m paxgraph.bot TASK-8 --root /work/my-project --worker "$GRAPH_ID" \
-  --model openai-codex:gpt-6-luna --request-limit 16
+  --model "$MODEL" --request-limit 16
 ```
 
-Set GRAPH_ID to the exact ID returned by the builder. Omit `--worker` when resuming to recover the pinned version. New tasks default to implementer. For a local OpenAI-compatible server, configure OPENAI_BASE_URL and OPENAI_API_KEY and use `--model openai-chat:YOUR_MODEL`.
+Set MODEL to your provider:model and GRAPH_ID to the exact ID returned by the builder. Omit `--worker` when resuming to recover the pinned version. New tasks default to implementer. For a local OpenAI-compatible server, configure OPENAI_BASE_URL and OPENAI_API_KEY and use `--model openai-chat:YOUR_MODEL`.
 
 The terminal and one-shot worker enable Coder for implementation and debugging. Pass `--no-coding` to the one-shot worker to disable Coder and diff access. ACP defaults to those tools being off. All modes can write Backlog checkpoints, and the graph builder can publish definitions. Use only a project you trust.
+
+## Model connections for terminal runs
+
+Pax accepts a provider and model as one string. For a reusable vLLM connection, run `pydantic-ai-pax --login vllm@lab` once as the user that runs the worker. Enter the endpoint and optional key at the prompts. Check where Pax saves credentials, especially on hosts without a keyring. Use the model name served by that endpoint.
+
+```sh
+pydantic-ai-pax --agent paxgraph.app:planner -m vllm@lab:qwen4
+python -m paxgraph.bot TASK-42 --root . --worker reviewer -m vllm@lab:qwen4 --request-limit 16
+```
+
+For a one-off OpenAI-compatible connection, supply `OPENAI_BASE_URL` and `OPENAI_API_KEY` in the worker environment and use `-m openai-chat:qwen4`. Keep secrets out of command arguments, prompts and task comments. These profile examples use Pax's terminal resolver. The separate ACP adapter has its own model selection rules.
+
+An Orca bot with shell access can run the one-shot command directly. For a visible run, target the project's Orca worktree with its CLI. The terminal must have the Paxgraph environment and Backlog on PATH.
+
+```sh
+orca terminal create --worktree active --title "Review TASK-42" \
+  --command "python -m paxgraph.bot TASK-42 --root . --worker reviewer -m vllm@lab:qwen4 --request-limit 16" --json
+```
+
+Use an explicit worktree selector if the bot runs in another folder. The returned terminal handle confirms launch. Inspect the final checkpoint and evidence in the same checkout before reporting success. An agent can answer before reaching a terminal stage.

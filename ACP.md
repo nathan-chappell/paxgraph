@@ -22,17 +22,17 @@ Use the planner by default. Add `--task TASK-42` to recover a pinned workflow. S
 
 ## Use an existing Pax login
 
-For the default Pax ChatGPT account, run the launcher under the same OS user and Pax configuration home as your signed-in terminal. Use a model enabled for that account.
+For the default Pax ChatGPT account, run the launcher under the same OS user and Pax configuration home as your signed-in terminal. Set MODEL_NAME to a model available to that account.
 
 ```sh
-python -P -m paxgraph.acp --model openai-codex:gpt-6-luna
+python -P -m paxgraph.acp --model "openai-codex:${MODEL_NAME}"
 ```
 
 With this provider prefix the adapter delegates authentication and refresh to Pax's native ModelResolver. Credential access is deferred until the first request. If the account is missing, use `pydantic-ai-pax --login openai-codex` separately in a terminal on that host. Never put tokens in the command, task description or ACP metadata. This uses the default Pax account and native provider endpoint. It does not import profiles, account pools or endpoint overrides. A remote host or isolated bot may have a separate account store.
 
 ## Orca command override
 
-Set the executable to the absolute path of this project's virtual environment Python. Set the argument prefix to `-P -m paxgraph.acp --model openai-chat:qwen4`. Export PYTHONPATH as above if launching from another checkout. The adapter accepts Orca's appended `acp` argument and reports the installed pydantic-ai-pax version on `--version`. Keep the working directory equal to the project root.
+Use the absolute path of this checkout's executable `orca-pax` in the patched Orca's Pax command setting. The wrapper sends `acp` to Paxgraph and passes other commands to the Pax CLI. Set `PAXGRAPH_MODEL` to a provider:model in the launch environment or choose a model in Orca. An explicit `--model` takes precedence. Run from the project root.
 
 The adapter advertises `agentCapabilities._meta["orca.instructions"] = true`. A trusted Orca client can supply a string at `session/new` → `_meta["orca.instructions"]`. The string becomes model instructions for each turn of that specific ACP session. It cannot change the configured tools, project root or approval policy. A delegated child receives its own task from the planner. Open the worker directly with `--task` if it needs the rules in its own instructions.
 

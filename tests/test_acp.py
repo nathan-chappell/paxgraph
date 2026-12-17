@@ -126,8 +126,8 @@ def test_pax_login_missing(monkeypatch):
 
     async def check():
         assert await resolve_model("openai-chat:qwen4") == "openai-chat:qwen4"
-        model = await resolve_model("openai-codex:gpt-6-luna")
-        assert model.model_name == "gpt-6-luna"
+        model = await resolve_model("openai-codex:test-model")
+        assert model.model_name == "test-model"
         with pytest.raises(UserError, match="login openai-codex"):
             await model.provider._load_if_needed()
 

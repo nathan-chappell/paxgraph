@@ -70,19 +70,20 @@ Names use lowercase letters, digits and underscores, start with a letter and hav
 
 ## Run one worker
 
-For a terminal session, replace `planner` with any catalogue name, for example `pydantic-ai-pax --agent paxgraph.app:graph_builder`. Give the worker a task ID. For bots, bind the ID before inference.
+Run from the Backlog project or pass `--root /work/my-project`. Paxgraph binds the worker to the task and queues its first message in the native Pax terminal. Add `--prompt "Check the control group first"` for extra instructions.
 
 ```sh
-python -m paxgraph.bot TASK-7 --root /work/my-project --worker graph_builder \
-  --model "$MODEL" --request-limit 32
-
-python -m paxgraph.bot TASK-8 --root /work/my-project --worker "$GRAPH_ID" \
-  --model "$MODEL" --request-limit 16
+paxgraph run graph_builder TASK-7
+paxgraph run "$GRAPH_ID" TASK-8
+paxgraph status TASK-8 --json
+paxgraph resume TASK-8
 ```
 
-Set MODEL to your provider:model and GRAPH_ID to the exact ID returned by the builder. Omit `--worker` when resuming to recover the pinned version. New tasks default to implementer. For a local OpenAI-compatible server, configure OPENAI_BASE_URL and OPENAI_API_KEY and use `--model openai-chat:YOUR_MODEL`.
+Use the published ID from the builder for `GRAPH_ID`. During a turn, Ctrl+C or Esc stops generation so you can redirect the same worker. The chat stays open after a reply. After `/exit`, `resume` recovers the pinned workflow, stage and context from Backlog in a fresh conversation. It requires a checkpoint. `status` reads Backlog without starting a model.
 
-The terminal and one-shot worker enable Coder for implementation and debugging. Pass `--no-coding` to the one-shot worker to disable Coder and diff access. ACP defaults to those tools being off. All modes can write Backlog checkpoints, and the graph builder can publish definitions. Use only a project you trust.
+For bots, `--headless` runs one turn and prints JSON. Redirecting stdin or stdout also selects this mode. Use `--output-format text` for plain output. The original `python -m paxgraph.bot TASK-8 --root .` remains a one-shot command.
+
+Workers can use coding or diff tools when their profile allows it. Pass `--no-coding` to disable those tools. All modes can write Backlog checkpoints, and the graph builder can publish definitions. Use only a project you trust.
 
 ## Model connections for terminal runs
 
@@ -90,16 +91,16 @@ Pax accepts a provider and model as one string. For a reusable vLLM connection, 
 
 ```sh
 pydantic-ai-pax --agent paxgraph.app:planner -m vllm@lab:qwen4
-python -m paxgraph.bot TASK-42 --root . --worker reviewer -m vllm@lab:qwen4 --request-limit 16
+paxgraph run reviewer TASK-42 -m vllm@lab:qwen4 --request-limit 16
 ```
 
 For a one-off OpenAI-compatible connection, supply `OPENAI_BASE_URL` and `OPENAI_API_KEY` in the worker environment and use `-m openai-chat:qwen4`. Keep secrets out of command arguments, prompts and task comments. These profile examples use Pax's terminal resolver. The separate ACP adapter has its own model selection rules.
 
-An Orca bot with shell access can run the one-shot command directly. For a visible run, target the project's Orca worktree with its CLI. The terminal must have the Paxgraph environment and Backlog on PATH.
+An Orca bot with shell access can run `paxgraph run reviewer TASK-42 --headless` directly. For a visible run, target the project's Orca worktree with its CLI. The terminal must have the Paxgraph environment and Backlog on PATH.
 
 ```sh
 orca terminal create --worktree active --title "Review TASK-42" \
-  --command "python -m paxgraph.bot TASK-42 --root . --worker reviewer -m vllm@lab:qwen4 --request-limit 16" --json
+  --command "paxgraph run reviewer TASK-42 -m vllm@lab:qwen4 --request-limit 16" --json
 ```
 
 Use an explicit worktree selector if the bot runs in another folder. The returned terminal handle confirms launch. Inspect the final checkpoint and evidence in the same checkout before reporting success. An agent can answer before reaching a terminal stage.

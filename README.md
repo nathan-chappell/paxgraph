@@ -2,7 +2,7 @@
 
 Give a Pydantic AI agent a graph of stages. The agent chooses a permitted transition, updates JSON context and checkpoints progress in Backlog.md. A fresh worker can resume from the task ID.
 
-## Run the planner
+## Run in Pax
 
 From this checkout, use Python 3.12+, uv, npm and Git on Linux, macOS or WSL. Use a trusted project because coding agents can run shell commands.
 
@@ -16,7 +16,15 @@ backlog init demo --defaults --agent-instructions none  # skip for an existing B
 pydantic-ai-pax --agent paxgraph.app:planner
 ```
 
-Select a model in Pax or pass `-m provider:model`. Try asking the planner to create a task and delegate it to `graph_builder` to design a review workflow with a revision loop.
+Ask the planner to create a task, or start a worker on an existing task.
+
+```sh
+paxgraph run researcher TASK-42 -m vllm@lab:qwen4
+paxgraph status TASK-42
+paxgraph resume TASK-42
+```
+
+Use your own Pax model or omit `-m` for Pax defaults. Press Ctrl+C or Esc during a turn to steer the same chat. Use `/exit` to quit. Resume opens a fresh chat from the Backlog checkpoint.
 
 ## MLflow tracing
 

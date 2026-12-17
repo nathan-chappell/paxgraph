@@ -37,16 +37,28 @@ def main():
         "--worker",
         help="Catalogue worker or published graph ID. Resume automatically if omitted.",
     )
+    add_options(parser)
+    args = parser.parse_args()
+    launch(parser, args, interactive=False)
+
+
+def add_options(parser):
     parser.add_argument(
         "--no-coding", action="store_true", help="Disable code and diff tools"
     )
     parser.add_argument("-m", "--model", help="Pax provider:model")
     parser.add_argument("--request-limit", type=int)
-    parser.add_argument("--output-format", choices=("text", "json"), default="json")
+    parser.add_argument(
+        "--output-format",
+        choices=("text", "json"),
+        help="Run once and print text or JSON (headless default: JSON)",
+    )
     parser.add_argument(
         "--prompt", default="", help="Additional instructions for this run"
     )
-    args = parser.parse_args()
+
+
+def launch(parser, args, *, interactive: bool, resume: bool = False):
     if args.request_limit is not None and args.request_limit < 1:
         parser.error("--request-limit must be positive")
 
@@ -54,11 +66,29 @@ def main():
     store = Backlog(root)
     try:
         # Fail before any model request if the task is missing or its history conflicts.
+        if resume and store.latest(store.read(args.task_id)) is None:
+            parser.error(
+                f"{args.task_id} has no checkpoint. Start it with paxgraph run."
+            )
         name, profile = resolve(store, args.worker, args.task_id)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
 
-    prompt = f"Work on the assigned Backlog task {args.task_id}. Continue from its checkpoint. {args.prompt}"
+    prompt = f"Work on the assigned Backlog task {args.task_id}. Continue from its checkpoint. {args.prompt}".rstrip()
+    selection = profile.workflow if name == "graph_runner" else name
+    if interactive:
+        import asyncio
+
+        os.chdir(root)
+        os.environ["BACKLOG_CWD"] = str(root)
+        from .terminal import chat_task
+
+        try:
+            asyncio.run(chat_task(store, selection, args, prompt))
+        except KeyboardInterrupt:
+            raise SystemExit(130) from None
+        return
+
     command = [
         sys.executable,
         "-P",
@@ -67,7 +97,7 @@ def main():
         "--agent",
         "paxgraph.bot:worker",
         "--output-format",
-        args.output_format,
+        args.output_format or "json",
     ]
     if args.model:
         command.append(f"--model={args.model}")
@@ -76,7 +106,7 @@ def main():
     command.extend(["-p", prompt])
     source = str(Path(__file__).resolve().parents[1])
     env = dict(os.environ, PAXGRAPH_TASK_ID=args.task_id, BACKLOG_CWD=str(root))
-    env["PAXGRAPH_WORKER"] = profile.workflow if name == "graph_runner" else name
+    env["PAXGRAPH_WORKER"] = selection
     env["PAXGRAPH_NO_CODING"] = "1" if args.no_coding else "0"
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (source, env.get("PYTHONPATH"))))
     os.chdir(root)
